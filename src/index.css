@@ -1,0 +1,343 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-navy: #101828;
+  --color-gold: #c6a15b;
+  --color-mist: #e2e8f0;
+  --color-ok: #12b76a;
+  --color-sale: #d92d20;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --font-sans: 'Montserrat', system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: #101828;
+    background: #fff;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: #c6a15b;
+    color: #fff;
+  }
+  button {
+    cursor: pointer;
+  }
+  .no-sb {
+    scrollbar-width: none;
+  }
+  .no-sb::-webkit-scrollbar {
+    display: none;
+  }
+  /* Prevent transparent inputs from flashing or forcing browser white on hover/focus */
+  .bg-transparent:hover,
+  .bg-transparent:focus {
+    background-color: transparent !important;
+  }
+}
+
+/* =========================================================
+   TEXT TONE MODES: SLIGHTLY BRIGHT VS SLIGHTLY DARK
+   ========================================================= */
+
+/* Slightly Dark Tone: Deep crisp contrast, rich dark text, zero washed-out grey */
+.tone-dark {
+  color: #0b0f19;
+}
+.tone-dark .text-navy {
+  color: #090d16 !important;
+}
+.tone-dark .text-gray-600 {
+  color: #1e293b !important;
+}
+.tone-dark .text-gray-500 {
+  color: #334155 !important;
+}
+.tone-dark .text-gray-400 {
+  color: #475569 !important;
+}
+.tone-dark .text-gold {
+  color: #9a6f1d !important;
+}
+.tone-dark .hover\:text-gold:hover {
+  color: #9a6f1d !important;
+}
+.tone-dark footer.bg-navy .text-gray-300,
+.tone-dark footer.bg-navy .text-gray-400,
+.tone-dark .bg-navy .text-gray-300 {
+  color: #e2e8f0 !important;
+}
+.tone-dark footer.bg-navy .text-gray-400:hover,
+.tone-dark .bg-navy .text-white {
+  color: #ffffff !important;
+}
+
+/* Slightly Bright Tone: Lighter, soft slate text, radiant gold highlights */
+.tone-bright {
+  color: #334155;
+}
+.tone-bright .text-navy {
+  color: #334155 !important;
+}
+.tone-bright .text-gray-600 {
+  color: #475569 !important;
+}
+.tone-bright .text-gray-500 {
+  color: #64748b !important;
+}
+.tone-bright .text-gray-400 {
+  color: #94a3b8 !important;
+}
+.tone-bright .text-gold {
+  color: #d4af37 !important;
+}
+.tone-bright .hover\:text-gold:hover {
+  color: #d4af37 !important;
+}
+.tone-bright .bg-navy {
+  background-color: #131c2e !important;
+}
+.tone-bright footer.bg-navy .text-gray-300,
+.tone-bright footer.bg-navy .text-gray-400,
+.tone-bright .bg-navy .text-gray-300 {
+  color: #f8fafc !important;
+}
+
+.btn {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  border-radius: 6px;
+  height: 46px;
+  padding: 0 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.btn-primary {
+  background: #101828;
+  color: #fff;
+  border: 1px solid #101828;
+}
+.btn-primary:hover {
+  background: #1d2939;
+  border-color: #1d2939;
+  box-shadow: 0 4px 14px rgba(16, 24, 40, 0.15);
+}
+.btn-gold {
+  background: #c6a15b;
+  color: #fff;
+  border: 1px solid #c6a15b;
+}
+.btn-gold:hover {
+  background: #b38f4a;
+  border-color: #b38f4a;
+  box-shadow: 0 4px 14px rgba(198, 161, 91, 0.25);
+}
+.btn-outline {
+  border: 1.5px solid #101828;
+  color: #101828;
+  background: transparent;
+}
+.btn-outline:hover {
+  background: #101828;
+  color: #fff;
+  border-color: #101828;
+}
+.input {
+  height: 46px;
+  width: 100%;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0 14px;
+  font-size: 14px;
+  outline: none;
+  background-color: #fff;
+  transition: all 0.2s ease-in-out;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+.input:hover {
+  border-color: #cbd5e1;
+}
+.input:focus {
+  border-color: #c6a15b;
+  box-shadow: 0 0 0 3px rgba(198, 161, 91, 0.2);
+}
+.label {
+  font-size: 12px;
+  font-weight: 500;
+  display: block;
+  margin-bottom: 6px;
+}
+.mega {
+  animation: slide 0.25s ease-out;
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+input[type='range'].dual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+input[type='range'].dual::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #c6a15b;
+  cursor: pointer;
+}
+input[type='range'].dual::-moz-range-thumb {
+  pointer-events: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #c6a15b;
+}
+
+
+/* Luxury Product Card Shine Animation */
+@keyframes cardShine {
+  0% {
+    transform: translateX(-160%) skewX(-25deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-25deg);
+  }
+}
+
+.product-shine-effect {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.7) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  opacity: 0;
+  z-index: 15;
+}
+
+.group:hover .product-shine-effect {
+  opacity: 1;
+  animation: cardShine 0.45s ease-out;
+}
+
+
+/* Luxury Wishlist Heart Pulsing Glow Animation */
+@keyframes heartPulseGlow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(198, 161, 91, 0.35);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 25px 8px rgba(198, 161, 91, 0.2);
+  }
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.animate-wishlist-pulse {
+  animation: heartPulseGlow 3s ease-in-out infinite;
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4s ease-in-out infinite;
+}
+
+/* Subtle Shimmer Ray */
+@keyframes shimmerRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-shimmer-spin {
+  animation: shimmerRotate 12s linear infinite;
+}
+
+
+/* Success Checkmark & Burst Animation */
+@keyframes successPop {
+  0% {
+    transform: scale(0) rotate(-45deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15) rotate(5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes successRipple {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes greenGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(18, 183, 106, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 30px 8px rgba(18, 183, 106, 0.25);
+  }
+}
+
+.animate-success-pop {
+  animation: successPop 0.65s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.animate-success-ripple {
+  animation: successRipple 1.8s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+
+.animate-green-glow {
+  animation: greenGlowPulse 2.5s ease-in-out infinite;
+}
