@@ -6,8 +6,20 @@ import Pdp from "./components/Pdp"
 import Cart from "./components/Cart"
 import Account from "./components/Account"
 import Wishlist from "./components/Wishlist"
-import { Product, PRODUCTS, Order, INITIAL_ORDERS } from "./data"
+import {
+  Product,
+  PRODUCTS,
+  CATEGORIES,
+  Order,
+  INITIAL_ORDERS,
+} from "./data"
 import { Check } from "lucide-react"
+
+export type PendingProduct = Product & {
+  vendorName: string
+  vendorEmail: string
+  submittedAt: string
+}
 
 export type Shared = {
   go: (v: View) => void
@@ -33,6 +45,21 @@ export type Shared = {
   setActiveDept: (d: string) => void
   products: Product[]
   addProduct: (p: Omit<Product, "id" | "rating" | "reviews">) => void
+  pendingProducts: PendingProduct[]
+  submitVendorProduct: (
+    p: Omit<Product, "id" | "rating" | "reviews">,
+    vendorName: string,
+    vendorEmail: string,
+  ) => void
+  approveVendorProduct: (id: number) => void
+  rejectVendorProduct: (id: number) => void
+  updateProduct: (
+    id: number,
+    updates: Partial<Pick<Product, "price" | "mrp" | "badge">>,
+  ) => void
+  removeProduct: (id: number) => void
+  categories: string[]
+  addCategory: (name: string) => void
   card: (
     p: Product,
   ) => {
@@ -44,7 +71,12 @@ export type Shared = {
 }
 
 export default function App() {
-  const [view, setView] = useState<View>("home")
+  const [view, setView] = useState<View>(() =>
+    window.location.pathname === "/admin.login" ||
+    window.location.pathname === "/vendor.login"
+      ? "account"
+      : "home",
+  )
   const [history, setHistory] = useState<View[]>(["home"])
   const [cart, setCart] = useState<{ id: number, qty: number }[]>([
     { id: 5, qty: 1 },
@@ -62,10 +94,63 @@ export default function App() {
           }
         })
       }
+      const overridesRaw = localStorage.getItem("vaalzo_product_overrides")
+      if (overridesRaw) {
+        const overrides = JSON.parse(overridesRaw) as Record<
+          string,
+          Partial<Pick<Product, "price" | "mrp" | "badge">>
+        >
+        PRODUCTS.forEach((p) => {
+          const ov = overrides[String(p.id)]
+          if (ov) Object.assign(p, ov)
+        })
+      }
+      const removedRaw = localStorage.getItem("vaalzo_removed_products")
+      if (removedRaw) {
+        const removedIds = JSON.parse(removedRaw) as number[]
+        for (let i = PRODUCTS.length - 1; i >= 0; i--) {
+          if (removedIds.includes(PRODUCTS[i].id)) {
+            PRODUCTS.splice(i, 1)
+          }
+        }
+      }
     } catch {
       // ignore storage errors
     }
     return [...PRODUCTS]
+  })
+  const [categories, setCategories] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("vaalzo_custom_categories")
+      if (saved) {
+        const custom = JSON.parse(saved) as string[]
+        custom.forEach((c) => {
+          if (!CATEGORIES.includes(c)) {
+            CATEGORIES.push(c)
+          }
+        })
+      }
+      const removedRaw = localStorage.getItem("vaalzo_removed_products")
+      if (removedRaw) {
+        const removedIds = JSON.parse(removedRaw) as number[]
+        for (let i = PRODUCTS.length - 1; i >= 0; i--) {
+          if (removedIds.includes(PRODUCTS[i].id)) {
+            PRODUCTS.splice(i, 1)
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [...CATEGORIES]
+  })
+  const [pendingProducts, setPendingProducts] = useState<PendingProduct[]>(() => {
+    try {
+      const saved = localStorage.getItem("vaalzo_pending_products")
+      return saved ? (JSON.parse(saved) as PendingProduct[]) : []
+    } catch {
+      return []
+    }
   })
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS)
   const [toast, setToast] = useState("")
@@ -229,6 +314,144 @@ export default function App() {
         // ignore storage errors
       }
       setToast(`${newProduct.title} added to products!`)
+    },
+    pendingProducts,
+    submitVendorProduct: (input, vendorName, vendorEmail) => {
+      const pending: PendingProduct = {
+        ...input,
+        id: Date.now(),
+        rating: 4.8,
+        reviews: 1,
+        fresh: true,
+        vendorName,
+        vendorEmail,
+        submittedAt: new Date().toLocaleDateString("en-IN"),
+      }
+      setPendingProducts((prev) => {
+        const next = [pending, ...prev]
+        try {
+          localStorage.setItem("vaalzo_pending_products", JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+      setToast(`${pending.title} submitted for Admin approval!`)
+    },
+    approveVendorProduct: (id) => {
+      const target = pendingProducts.find((p) => p.id === id)
+      if (!target) return
+      const { vendorName: _vn, vendorEmail: _ve, submittedAt: _sa, ...prod } = target
+      PRODUCTS.unshift(prod)
+      setProducts([...PRODUCTS])
+      try {
+        const saved = localStorage.getItem("vaalzo_custom_products")
+        const custom = saved ? (JSON.parse(saved) as Product[]) : []
+        localStorage.setItem(
+          "vaalzo_custom_products",
+          JSON.stringify([prod, ...custom]),
+        )
+      } catch {
+        // ignore
+      }
+      setPendingProducts((prev) => {
+        const next = prev.filter((p) => p.id !== id)
+        try {
+          localStorage.setItem("vaalzo_pending_products", JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+      setToast(`${prod.title} approved and published!`)
+    },
+    rejectVendorProduct: (id) => {
+      setPendingProducts((prev) => {
+        const next = prev.filter((p) => p.id !== id)
+        try {
+          localStorage.setItem("vaalzo_pending_products", JSON.stringify(next))
+        } catch {
+          // ignore
+        }
+        return next
+      })
+      setToast("Vendor product rejected.")
+    },
+    updateProduct: (id, updates) => {
+      const target = PRODUCTS.find((p) => p.id === id)
+      if (target) {
+        Object.assign(target, updates)
+      }
+      setProducts([...PRODUCTS])
+      try {
+        const overridesRaw = localStorage.getItem("vaalzo_product_overrides")
+        const overrides = overridesRaw
+          ? (JSON.parse(overridesRaw) as Record<
+              string,
+              Partial<Pick<Product, "price" | "mrp" | "badge">>
+            >)
+          : {}
+        overrides[String(id)] = {
+          ...(overrides[String(id)] || {}),
+          ...updates,
+        }
+        localStorage.setItem(
+          "vaalzo_product_overrides",
+          JSON.stringify(overrides),
+        )
+      } catch {
+        // ignore storage errors
+      }
+      setToast("Offer & discount updated!")
+    },
+    removeProduct: (id) => {
+      const idx = PRODUCTS.findIndex((p) => p.id === id)
+      if (idx !== -1) {
+        PRODUCTS.splice(idx, 1)
+      }
+      setProducts([...PRODUCTS])
+      try {
+        const saved = localStorage.getItem("vaalzo_custom_products")
+        if (saved) {
+          const custom = (JSON.parse(saved) as Product[]).filter(
+            (p) => p.id !== id,
+          )
+          localStorage.setItem("vaalzo_custom_products", JSON.stringify(custom))
+        }
+        const removedRaw = localStorage.getItem("vaalzo_removed_products")
+        const removedIds = removedRaw ? (JSON.parse(removedRaw) as number[]) : []
+        if (!removedIds.includes(id)) {
+          localStorage.setItem(
+            "vaalzo_removed_products",
+            JSON.stringify([...removedIds, id]),
+          )
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setToast("Product removed from store.")
+    },
+    categories,
+    addCategory: (name) => {
+      const clean = name.trim()
+      if (!clean) return
+      if (CATEGORIES.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+        setToast(`Category "${clean}" already exists.`)
+        return
+      }
+      CATEGORIES.push(clean)
+      setCategories([...CATEGORIES])
+      try {
+        const saved = localStorage.getItem("vaalzo_custom_categories")
+        const custom = saved ? (JSON.parse(saved) as string[]) : []
+        localStorage.setItem(
+          "vaalzo_custom_categories",
+          JSON.stringify([...custom, clean]),
+        )
+      } catch {
+        // ignore storage errors
+      }
+      setToast(`Category "${clean}" added!`)
     },
     card: (p) => ({
       open: () => s.openProduct(p.id),

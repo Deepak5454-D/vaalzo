@@ -9,7 +9,7 @@ import {
   Filter,
   Search,
 } from "lucide-react"
-import { PRODUCTS, inr, discount } from "../data"
+import { PRODUCTS, CATEGORIES, inr, discount } from "../data"
 import ProductCard from "./ProductCard"
 import type { Shared } from "../App"
 
@@ -104,7 +104,7 @@ export default function Plp({ s }: { s: Shared }) {
   const tog = (a: string[], v: string, set: (x: string[]) => void) =>
     set(a.includes(v) ? a.filter((x) => x !== v) : [...a, v])
 
-  const allDepts = [
+  const baseDepts = [
     "All",
     "Electronics",
     "Mobiles",
@@ -114,6 +114,12 @@ export default function Plp({ s }: { s: Shared }) {
     "Furniture",
     "Books",
     "Sports & Outdoors",
+  ]
+  const allDepts = [
+    ...baseDepts,
+    ...CATEGORIES.filter(
+      (c) => c !== "For You" && !baseDepts.includes(c),
+    ),
   ]
   const allCategories = useMemo(
     () => [...new Set(PRODUCTS.map((x) => x.cat))],

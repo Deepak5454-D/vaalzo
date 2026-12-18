@@ -32,7 +32,7 @@ type AuthUser = {
   name: string
   email: string
   phone: string
-  role: "user" | "admin"
+  role: "user" | "admin" | "vendor"
 }
 
 const AUTH_STORAGE_KEY = "vaalzo_auth_user"
@@ -47,8 +47,14 @@ function loadAuthUser(): AuthUser | null {
 }
 
 export default function Account({ s }: { s: Shared }) {
+  const isAdminRoute = window.location.pathname === "/admin.login"
+  const isVendorRoute = window.location.pathname === "/vendor.login"
   const [authUser, setAuthUser] = useState<AuthUser | null>(loadAuthUser)
-  const [loginMode, setLoginMode] = useState<"user" | "admin">("user")
+  const loginMode: "user" | "admin" | "vendor" = isAdminRoute
+    ? "admin"
+    : isVendorRoute
+      ? "vendor"
+      : "user"
   const [loginForm, setLoginForm] = useState({
     name: "",
     email: "",
@@ -61,21 +67,36 @@ export default function Account({ s }: { s: Shared }) {
   const nav = (
     authUser?.role === "admin"
       ? [
-          [Package, "My Orders"],
-          [MapPin, "Saved Addresses"],
-          [Settings, "Profile Settings"],
           [Settings, "Admin Dashboard"],
-        ]
-      : [
-          [Package, "My Orders"],
-          [MapPin, "Saved Addresses"],
+          [Package, "Vendor Approvals"],
+          [Package, "Vendor List"],
+          [Package, "Live Products"],
           [Settings, "Profile Settings"],
         ]
+      : authUser?.role === "vendor"
+        ? [
+            [Package, "Vendor Products"],
+            [Package, "Pending Approval"],
+            [Package, "Approved & Live"],
+            [Settings, "Profile Settings"],
+          ]
+        : [
+            [Package, "My Orders"],
+            [MapPin, "Saved Addresses"],
+            [Settings, "Profile Settings"],
+          ]
   ) as ReadonlyArray<readonly [typeof Package, string]>
 
   const [orders, setOrders] = useState<Order[]>(s.orders)
   const [showAdminOrders, setShowAdminOrders] = useState(false)
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null)
+  const [newCategoryName, setNewCategoryName] = useState("")
+  const [editingOfferId, setEditingOfferId] = useState<number | null>(null)
+  const [offerForm, setOfferForm] = useState({
+    price: "",
+    mrp: "",
+    badge: "",
+  })
   const [addresses, setAddresses] = useState<Address[]>(DEFAULT_ADDRESSES)
   const [productForm, setProductForm] = useState({
     title: "",
@@ -90,6 +111,10 @@ export default function Account({ s }: { s: Shared }) {
     name: authUser?.name || "",
     email: authUser?.email || "",
     phone: authUser?.phone || "",
+    storeName: "",
+    gstin: "",
+    businessAddress: "",
+    payoutAccount: "",
     notifyOrders: true,
     notifyOffers: false,
   })
@@ -198,7 +223,30 @@ export default function Account({ s }: { s: Shared }) {
       setAuthUser(adminUser)
       setProfile((p) => ({ ...p, ...adminUser }))
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(adminUser))
-      setTab(3)
+      setTab(0)
+      return
+    }
+
+    if (loginMode === "vendor") {
+      if (
+        loginForm.email.trim().toLowerCase() !== "vendor1@vaalzo.com" ||
+        loginForm.password !== "vendor@1234"
+      ) {
+        setLoginError(
+          "Invalid vendor credentials. Use vendor1@vaalzo.com / vendor@1234",
+        )
+        return
+      }
+      const vendorUser: AuthUser = {
+        name: loginForm.name.trim() || "Vaalzo Vendor",
+        email: "vendor1@vaalzo.com",
+        phone: loginForm.phone.trim(),
+        role: "vendor",
+      }
+      setAuthUser(vendorUser)
+      setProfile((p) => ({ ...p, ...vendorUser }))
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(vendorUser))
+      setTab(0)
       return
     }
 
@@ -211,7 +259,7 @@ export default function Account({ s }: { s: Shared }) {
       name: loginForm.name.trim(),
       email: loginForm.email.trim(),
       phone: loginForm.phone.trim(),
-      role: "user",
+      role: loginMode === "vendor" ? "vendor" : "user",
     }
     setAuthUser(user)
     setProfile((p) => ({ ...p, ...user }))
@@ -233,48 +281,28 @@ export default function Account({ s }: { s: Shared }) {
     setTab(0)
   }
 
-  if (!authUser) {
+  const showLoginScreen =
+    !authUser ||
+    (isAdminRoute && authUser.role !== "admin") ||
+    (isVendorRoute && authUser.role !== "vendor")
+
+  if (showLoginScreen) {
     return (
       <div className="max-w-[460px] mx-auto px-4 py-14 min-h-[70vh]">
         <div className="bg-white border border-mist rounded-xl p-7 shadow-sm">
-          <div className="flex gap-2 p-1 bg-[#F7F4EE] rounded-lg mb-6">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMode("user")
-                setLoginError("")
-              }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-md transition-colors ${
-                loginMode === "user"
-                  ? "bg-navy text-white"
-                  : "text-gray-600 hover:text-navy"
-              }`}
-            >
-              Customer Login
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginMode("admin")
-                setLoginError("")
-              }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-md transition-colors ${
-                loginMode === "admin"
-                  ? "bg-navy text-white"
-                  : "text-gray-600 hover:text-navy"
-              }`}
-            >
-              Admin Login
-            </button>
-          </div>
-
           <h1 className="font-serif text-2xl font-bold mb-1">
-            {loginMode === "admin" ? "Admin Portal" : "Sign In to Vaalzo"}
+            {loginMode === "admin"
+              ? "Admin Portal"
+              : loginMode === "vendor"
+                ? "Vendor Portal"
+                : "Sign In to Vaalzo"}
           </h1>
           <p className="text-xs text-gray-500 mb-5">
             {loginMode === "admin"
               ? "Sample Admin: admin@vaalzo.com / admin123"
-              : "Enter any name and email to sign in for testing."}
+              : loginMode === "vendor"
+                ? "Vendor Login: vendor1@vaalzo.com / vendor@1234"
+                : "Enter any name and email to sign in for testing."}
           </p>
 
           {loginError && (
@@ -284,7 +312,7 @@ export default function Account({ s }: { s: Shared }) {
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
-            {loginMode === "user" && (
+            {loginMode !== "admin" && (
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">
                   Full Name *
@@ -336,7 +364,7 @@ export default function Account({ s }: { s: Shared }) {
               />
             </div>
 
-            {loginMode === "user" && (
+            {loginMode !== "admin" && (
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">
                   Phone Number (Optional)
@@ -354,7 +382,11 @@ export default function Account({ s }: { s: Shared }) {
             )}
 
             <button type="submit" className="btn btn-primary w-full !h-11">
-              {loginMode === "admin" ? "Login as Admin" : "Continue"}
+              {loginMode === "admin"
+                ? "Login as Admin"
+                : loginMode === "vendor"
+                  ? "Login as Vendor"
+                  : "Continue"}
             </button>
           </form>
         </div>
@@ -373,7 +405,11 @@ export default function Account({ s }: { s: Shared }) {
             <div className="font-serif text-xl font-bold">{profile.name}</div>
             <div className="text-xs text-gray-500 mt-0.5">{profile.email}</div>
             <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/15 text-gold text-[11px] font-semibold tracking-[0.5px]">
-              {authUser.role === "admin" ? "★ Admin" : "★ Member"}
+              {authUser.role === "admin"
+                ? "★ Admin"
+                : authUser.role === "vendor"
+                  ? "★ Vendor"
+                  : "★ Member"}
             </div>
           </div>
 
@@ -412,7 +448,7 @@ export default function Account({ s }: { s: Shared }) {
 
           <div className="flex items-center justify-between pb-4 mb-6 border-b border-mist">
             <h1 className="font-serif text-3xl md:text-4xl">{nav[tab][1]}</h1>
-            {tab === 1 && (
+            {tab === 1 && authUser.role === "user" && (
               <button
                 onClick={() => setNewAddrModal(true)}
                 className="btn btn-outline !h-9 !px-3 !text-[12px] flex items-center gap-1.5"
@@ -422,8 +458,208 @@ export default function Account({ s }: { s: Shared }) {
             )}
           </div>
 
-          {/* TAB 0: ORDERS */}
-          {tab === 0 && (
+          {/* TAB 0: VENDOR PRODUCTS (when logged in as vendor) */}
+          {tab === 0 && authUser.role === "vendor" && (
+            <div className="space-y-6 max-w-2xl">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  const priceNum = Number(productForm.price)
+                  const mrpNum = Number(productForm.mrp) || priceNum
+                  if (!productForm.title.trim() || priceNum <= 0) return
+                  s.submitVendorProduct(
+                    {
+                      title: productForm.title.trim(),
+                      brand: productForm.brand.trim() || authUser.name || "VAALZO",
+                      cat: productForm.cat,
+                      price: priceNum,
+                      mrp: mrpNum,
+                      img:
+                        productForm.img.trim() ||
+                        "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?auto=format&fit=crop&w=800&q=80",
+                      badge: productForm.badge.trim() || undefined,
+                    },
+                    authUser.name,
+                    authUser.email,
+                  )
+                  setProductForm({
+                    title: "",
+                    brand: "VAALZO",
+                    cat: "Apparel",
+                    price: "",
+                    mrp: "",
+                    img: "",
+                    badge: "New Arrival",
+                  })
+                  showToast("Product submitted! Waiting for Admin approval.")
+                }}
+                className="p-6 rounded-lg border border-mist bg-white space-y-4"
+              >
+                <h2 className="font-serif text-xl font-bold">
+                  Submit Product for Admin Approval
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Products added here will only appear in the store after Admin
+                  approval.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Product Title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Handwoven Silk Kurta"
+                      value={productForm.title}
+                      onChange={(e) =>
+                        setProductForm((f) => ({ ...f, title: e.target.value }))
+                      }
+                      className="w-full h-10 px-3 border border-mist rounded text-sm focus:outline-none focus:border-navy"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Brand
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VAALZO"
+                      value={productForm.brand}
+                      onChange={(e) =>
+                        setProductForm((f) => ({ ...f, brand: e.target.value }))
+                      }
+                      className="w-full h-10 px-3 border border-mist rounded text-sm focus:outline-none focus:border-navy"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={productForm.cat}
+                      onChange={(e) =>
+                        setProductForm((f) => ({ ...f, cat: e.target.value }))
+                      }
+                      className="w-full h-10 px-3 border border-mist rounded text-sm bg-white focus:outline-none focus:border-navy"
+                    >
+                      <option value="Apparel">Apparel</option>
+                      <option value="Watches">Watches</option>
+                      <option value="Bags">Bags</option>
+                      <option value="Footwear">Footwear</option>
+                      <option value="Home & Living">Home & Living</option>
+                      <option value="Accessories">Accessories</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">
+                      Selling Price (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      placeholder="2499"
+                      value={productForm.price}
+                      onChange={(e) =>
+                        setProductForm((f) => ({ ...f, price: e.target.value }))
+                      }
+                      className="w-full h-10 px-3 border border-mist rounded text-sm focus:outline-none focus:border-navy"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">
+                    Image URL (Optional)
+                  </label>
+                  <input
+                    type="url"
+                    placeholder="https://images.unsplash.com/..."
+                    value={productForm.img}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, img: e.target.value }))
+                    }
+                    className="w-full h-10 px-3 border border-mist rounded text-sm focus:outline-none focus:border-navy"
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary !h-10 !px-6">
+                  <Plus size={16} /> Submit for Approval
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 1: PENDING APPROVAL (Vendor only) */}
+          {tab === 1 && authUser.role === "vendor" && (
+            <div className="space-y-4 max-w-2xl">
+              <div className="p-6 rounded-lg border border-mist bg-white space-y-3">
+                <h3 className="font-serif text-lg font-bold">
+                  Pending Approval ({s.pendingProducts.length})
+                </h3>
+                {s.pendingProducts.length === 0 ? (
+                  <p className="text-xs text-gray-500">
+                    No pending products right now.
+                  </p>
+                ) : (
+                  s.pendingProducts.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded border border-mist flex items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="text-sm font-semibold">{p.title}</div>
+                        <div className="text-xs text-gray-500">
+                          {p.brand} · {p.cat} · {inr(p.price)}
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                        Pending Admin Approval
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: APPROVED & LIVE (Vendor only) */}
+          {tab === 2 && authUser.role === "vendor" && (
+            <div className="space-y-4 max-w-2xl">
+              <div className="p-6 rounded-lg border border-mist bg-white space-y-3">
+                <h3 className="font-serif text-lg font-bold">
+                  Approved &amp; Live Products (
+                  {s.products.filter((p) => p.id > 1000000000000).length})
+                </h3>
+                {s.products.filter((p) => p.id > 1000000000000).length === 0 ? (
+                  <p className="text-xs text-gray-500">
+                    No approved products yet.
+                  </p>
+                ) : (
+                  s.products
+                    .filter((p) => p.id > 1000000000000)
+                    .map((p) => (
+                      <div
+                        key={p.id}
+                        className="p-3 rounded border border-mist flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="text-sm font-semibold">{p.title}</div>
+                          <div className="text-xs text-gray-500">
+                            {p.brand} · {p.cat} · {inr(p.price)}
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-green-100 text-green-800 text-[11px] font-semibold">
+                          Approved &amp; Live
+                        </span>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 0: ORDERS (Customer only) */}
+          {tab === 0 && authUser.role === "user" && (
             <div className="space-y-4">
               {orders.length === 0 ? (
                 <div className="text-center py-16 border border-dashed border-mist rounded-lg">
@@ -496,8 +732,8 @@ export default function Account({ s }: { s: Shared }) {
             </div>
           )}
 
-          {/* TAB 1: ADDRESSES */}
-          {tab === 1 && (
+          {/* TAB 1: ADDRESSES (Customer only) */}
+          {tab === 1 && authUser.role === "user" && (
             <div className="grid md:grid-cols-2 gap-5">
               {addresses.map((addr) => (
                 <div
@@ -561,8 +797,12 @@ export default function Account({ s }: { s: Shared }) {
             </div>
           )}
 
-          {/* TAB 2: SETTINGS */}
-          {tab === 2 && (
+          {/* TAB 2: SETTINGS (Customer: 2, Vendor: 3, Admin: 4) */}
+          {(authUser.role === "admin"
+            ? tab === 4
+            : authUser.role === "vendor"
+              ? tab === 3
+              : tab === 2) && (
             <form onSubmit={handleProfileSave} className="space-y-5 max-w-lg">
               <div>
                 <label className="label">Full Name</label>
@@ -598,6 +838,63 @@ export default function Account({ s }: { s: Shared }) {
                   required
                 />
               </div>
+
+              {authUser.role === "vendor" && (
+                <>
+                  <div>
+                    <label className="label">Store / Business Name</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. Vaalzo Silks & Crafts"
+                      value={profile.storeName}
+                      onChange={(e) =>
+                        setProfile({ ...profile, storeName: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="label">GSTIN Number</label>
+                    <input
+                      className="input"
+                      placeholder="e.g. 33AABCU9603R1ZM"
+                      value={profile.gstin}
+                      onChange={(e) =>
+                        setProfile({ ...profile, gstin: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="label">Business Address</label>
+                    <input
+                      className="input"
+                      placeholder="Shop / Warehouse address"
+                      value={profile.businessAddress}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          businessAddress: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="label">
+                      Bank Account / UPI ID (For Payouts)
+                    </label>
+                    <input
+                      className="input"
+                      placeholder="e.g. vendor@okaxis or Account No."
+                      value={profile.payoutAccount}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          payoutAccount: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                </>
+              )}
               <div className="pt-2 space-y-3">
                 <div className="text-xs uppercase tracking-[1px] font-semibold text-gray-500">
                   Notifications
@@ -635,8 +932,8 @@ export default function Account({ s }: { s: Shared }) {
             </form>
           )}
 
-          {/* TAB 3: ADMIN DASHBOARD */}
-          {tab === 3 && authUser.role === "admin" && (
+          {/* TAB 0: ADMIN DASHBOARD */}
+          {tab === 0 && authUser.role === "admin" && (
             <div className="space-y-6 max-w-2xl">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-lg border border-mist bg-white">
@@ -872,6 +1169,24 @@ export default function Account({ s }: { s: Shared }) {
                       <option value="Footwear">Footwear</option>
                       <option value="Home & Living">Home & Living</option>
                       <option value="Accessories">Accessories</option>
+                      {s.categories
+                        .filter(
+                          (c) =>
+                            c !== "For You" &&
+                            ![
+                              "Apparel",
+                              "Watches",
+                              "Bags",
+                              "Footwear",
+                              "Home & Living",
+                              "Accessories",
+                            ].includes(c),
+                        )
+                        .map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div>
@@ -940,6 +1255,320 @@ export default function Account({ s }: { s: Shared }) {
                   <Plus size={16} /> Add Product
                 </button>
               </form>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (!newCategoryName.trim()) return
+                  s.addCategory(newCategoryName)
+                  setNewCategoryName("")
+                }}
+                className="p-6 rounded-lg border border-mist bg-white space-y-4"
+              >
+                <h2 className="font-serif text-xl font-bold">
+                  Add New Category
+                </h2>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Jewellery, Perfumes, Kids"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    className="flex-1 h-10 px-3 border border-mist rounded text-sm focus:outline-none focus:border-navy"
+                  />
+                  <button type="submit" className="btn btn-primary !h-10 !px-6">
+                    <Plus size={16} /> Add Category
+                  </button>
+                </div>
+              </form>
+
+              <div className="p-6 rounded-lg border border-mist bg-white space-y-4">
+                <h2 className="font-serif text-xl font-bold">
+                  Offers &amp; Discounts (Existing Products)
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Click any product below to set an offer price, MRP, or
+                  discount badge.
+                </p>
+                <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                  {s.products.map((p) => {
+                    const isEditing = editingOfferId === p.id
+                    return (
+                      <div
+                        key={p.id}
+                        className="p-3 rounded-lg border border-mist space-y-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditing) {
+                              setEditingOfferId(null)
+                            } else {
+                              setEditingOfferId(p.id)
+                              setOfferForm({
+                                price: String(p.price),
+                                mrp: String(p.mrp),
+                                badge: p.badge || "",
+                              })
+                            }
+                          }}
+                          className="w-full flex items-center justify-between text-left cursor-pointer"
+                        >
+                          <div>
+                            <div className="text-sm font-semibold text-navy">
+                              {p.title}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {p.brand} · {p.cat} · {inr(p.price)}{" "}
+                              <span className="line-through">
+                                {inr(p.mrp)}
+                              </span>
+                              {p.badge && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-gold/15 text-gold text-[10px] font-semibold">
+                                  {p.badge}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className="text-xs font-semibold text-navy">
+                            {isEditing ? "Close" : "Edit Offer"}
+                          </span>
+                        </button>
+
+                        {isEditing && (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault()
+                              const nextPrice = Number(offerForm.price)
+                              const nextMrp = Number(offerForm.mrp) || nextPrice
+                              if (nextPrice <= 0) return
+                              s.updateProduct(p.id, {
+                                price: nextPrice,
+                                mrp: nextMrp,
+                                badge: offerForm.badge.trim() || undefined,
+                              })
+                              setEditingOfferId(null)
+                            }}
+                            className="pt-3 border-t border-mist grid grid-cols-1 sm:grid-cols-3 gap-3"
+                          >
+                            <div>
+                              <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                                Offer Price (₹)
+                              </label>
+                              <input
+                                type="number"
+                                required
+                                min="1"
+                                value={offerForm.price}
+                                onChange={(e) =>
+                                  setOfferForm((f) => ({
+                                    ...f,
+                                    price: e.target.value,
+                                  }))
+                                }
+                                className="w-full h-9 px-2.5 border border-mist rounded text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                                MRP (₹)
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                value={offerForm.mrp}
+                                onChange={(e) =>
+                                  setOfferForm((f) => ({
+                                    ...f,
+                                    mrp: e.target.value,
+                                  }))
+                                }
+                                className="w-full h-9 px-2.5 border border-mist rounded text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-gray-600 mb-1">
+                                Offer Badge
+                              </label>
+                              <input
+                                type="text"
+                                placeholder="e.g. 25% OFF"
+                                value={offerForm.badge}
+                                onChange={(e) =>
+                                  setOfferForm((f) => ({
+                                    ...f,
+                                    badge: e.target.value,
+                                  }))
+                                }
+                                className="w-full h-9 px-2.5 border border-mist rounded text-xs"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <button
+                                type="submit"
+                                className="btn btn-primary !h-9 !px-4 !text-xs"
+                              >
+                                Save Offer
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 1: VENDOR APPROVALS (Admin only) */}
+          {tab === 1 && authUser.role === "admin" && (
+            <div className="space-y-4 max-w-2xl">
+              <div className="p-6 rounded-lg border border-amber-300 bg-amber-50/40 space-y-4">
+                <h2 className="font-serif text-xl font-bold">
+                  Vendor Product Approvals ({s.pendingProducts.length})
+                </h2>
+                {s.pendingProducts.length === 0 ? (
+                  <p className="text-xs text-gray-500">
+                    No pending vendor products right now.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {s.pendingProducts.map((p) => (
+                      <div
+                        key={p.id}
+                        className="p-4 rounded-lg border border-mist bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="text-sm font-semibold text-navy">
+                            {p.title}
+                          </div>
+                          <div className="text-xs text-gray-500 mt-0.5">
+                            {p.brand} · {p.cat} · {inr(p.price)} · By{" "}
+                            <span className="font-semibold">
+                              {p.vendorName}
+                            </span>{" "}
+                            ({p.vendorEmail})
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              s.approveVendorProduct(p.id)
+                              showToast(`${p.title} approved and published!`)
+                            }}
+                            className="px-3 py-1.5 rounded bg-green-600 text-white text-xs font-semibold hover:bg-green-700"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              s.rejectVendorProduct(p.id)
+                              showToast(`${p.title} removed.`)
+                            }}
+                            className="px-3 py-1.5 rounded bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: VENDOR LIST (Admin only) */}
+          {tab === 2 && authUser.role === "admin" && (
+            <div className="space-y-4 max-w-2xl">
+              <div className="p-6 rounded-lg border border-mist bg-white space-y-4">
+                <h2 className="font-serif text-xl font-bold">
+                  Registered Vendors
+                </h2>
+                <div className="space-y-3">
+                  <div className="p-4 rounded-lg border border-mist flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold text-navy">
+                        Vaalzo Vendor
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        vendor1@vaalzo.com · Pending Products:{" "}
+                        {
+                          s.pendingProducts.filter(
+                            (p) => p.vendorEmail === "vendor1@vaalzo.com",
+                          ).length
+                        }
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-green-100 text-green-800 text-[11px] font-semibold">
+                      Active
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          {/* TAB 3: LIVE PRODUCTS (Admin only) */}
+          {tab === 3 && authUser.role === "admin" && (
+            <div className="space-y-4 max-w-3xl">
+              <div className="p-6 rounded-lg border border-mist bg-white space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-serif text-xl font-bold">
+                    Live Products ({s.products.length})
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => s.go("plp")}
+                    className="text-xs font-semibold text-navy underline"
+                  >
+                    View in Store →
+                  </button>
+                </div>
+                <div className="max-h-[520px] overflow-y-auto space-y-2.5 pr-1">
+                  {s.products.map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-lg border border-mist flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={p.img}
+                          alt={p.title}
+                          className="w-12 h-12 rounded object-cover border border-mist shrink-0"
+                        />
+                        <div>
+                          <div className="text-sm font-semibold text-navy">
+                            {p.title}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {p.brand} · {p.cat} · {inr(p.price)}{" "}
+                            <span className="line-through">{inr(p.mrp)}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-2.5 py-1 rounded-full bg-green-100 text-green-800 text-[11px] font-semibold">
+                          Live
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            s.removeProduct(p.id)
+                            showToast(`${p.title} removed from live store.`)
+                          }}
+                          className="px-2.5 py-1 rounded bg-red-600 text-white text-[11px] font-semibold hover:bg-red-700"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </section>
